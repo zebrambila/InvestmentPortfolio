@@ -9,6 +9,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Commands
 
 ```bash
+# Connection string (not committed): set once per dev machine via User Secrets
+dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=localhost;Database=InvestmentPortfolio;Username=<user>;Password=<senha>" --project src/InvestmentPortfolio.Api
+# Docker/production: provide env var ConnectionStrings__DefaultConnection (the API fails at startup if missing)
+
 # Build
 dotnet build InvestmentPortfolio.slnx
 

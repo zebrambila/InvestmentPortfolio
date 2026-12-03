@@ -14,13 +14,14 @@ public static class UpdateTransactionEndpoint
         {
             request.Id = id;
             var result = await handler.UpdateAsync(request);
-            return result.IsSuccess ? Results.Ok(result) : Results.NotFound(result);
+            return result.IsSuccess ? Results.Ok(result) : Results.Json(result, statusCode: result.Code);
         })
         .WithName("UpdateTransaction")
         .WithTags("Transactions")
         .WithSummary("Atualizar operação")
         .WithDescription("Atualiza os dados de uma operação existente. TotalValue é recalculado automaticamente.")
         .Produces<Response<Transaction>>(StatusCodes.Status200OK)
+        .Produces<Response<Transaction>>(StatusCodes.Status400BadRequest)
         .Produces<Response<Transaction>>(StatusCodes.Status404NotFound);
     }
 }

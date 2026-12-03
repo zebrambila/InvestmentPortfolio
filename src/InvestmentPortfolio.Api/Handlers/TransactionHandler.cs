@@ -13,6 +13,40 @@ namespace InvestmentPortfolio.Api.Handlers;
 
 public class TransactionHandler(InvestmentContext context) : ITransactionHandler
 {
+    private sealed record PositionMovement(DateTime Date, EOperationType Side, decimal Quantity);
+
+    /// <summary>
+    /// Garante que a posição do ativo (calculada a partir das transações, sem persistência própria)
+    /// nunca fique negativa em nenhuma data, considerando as operações ativas (menos
+    /// <paramref name="excludeTransactionId"/>) mais <paramref name="candidate"/> (se houver).
+    /// No mesmo dia, compras são contadas antes das vendas.
+    /// Retorna a mensagem de erro, ou null se a posição é válida.
+    /// </summary>
+    private async Task<string?> ValidatePositionAsync(Guid assetId, Guid? excludeTransactionId, PositionMovement? candidate)
+    {
+        var movements = await context.Transactions
+            .AsNoTracking()
+            .Where(TransactionQueries.GetByAsset(assetId))
+            .Where(t => excludeTransactionId == null || t.Id != excludeTransactionId)
+            .Select(t => new PositionMovement(t.DateBuySell, t.Side, t.Quantity))
+            .ToListAsync();
+
+        if (candidate is not null)
+            movements.Add(candidate);
+
+        var position = 0m;
+        foreach (var m in movements
+                     .OrderBy(m => m.Date.Date)
+                     .ThenBy(m => m.Side == EOperationType.Compra ? 0 : 1))
+        {
+            position += m.Side == EOperationType.Compra ? m.Quantity : -m.Quantity;
+            if (position < 0)
+                return $"Operação inválida: a posição do ativo ficaria negativa em {m.Date:dd/MM/yyyy}";
+        }
+
+        return null;
+    }
+
     public async Task<Response<Transaction?>> CreateAsync(CreateTransactionRequest request)
     {
         try
@@ -22,6 +56,12 @@ public class TransactionHandler(InvestmentContext context) : ITransactionHandler
 
             if (!assetExists)
                 return new Response<Transaction?>(null, 404, "Ativo não encontrado");
+
+            var positionError = await ValidatePositionAsync(
+                request.AssetId, excludeTransactionId: null,
+                new PositionMovement(request.DateBuySell, request.Type, request.Quantity));
+            if (positionError is not null)
+                return new Response<Transaction?>(null, 400, positionError);
 
             var transaction = new Transaction(
                 request.AssetId, request.Type, request.Quantity,
@@ -48,6 +88,12 @@ public class TransactionHandler(InvestmentContext context) : ITransactionHandler
             if (transaction is null)
                 return new Response<Transaction?>(null, 404, "Operação não encontrada");
 
+            var positionError = await ValidatePositionAsync(
+                transaction.AssetId, excludeTransactionId: transaction.Id,
+                new PositionMovement(request.DateBuySell, request.Type, request.Quantity));
+            if (positionError is not null)
+                return new Response<Transaction?>(null, 400, positionError);
+
             transaction.Update(request.Type, request.Quantity, request.UnitPrice, request.DateBuySell, request.Custodian);
             await context.SaveChangesAsync();
 
@@ -68,6 +114,11 @@ public class TransactionHandler(InvestmentContext context) : ITransactionHandler
 
             if (transaction is null)
                 return new Response<Transaction?>(null, 404, "Operação não encontrada");
+
+            var positionError = await ValidatePositionAsync(
+                transaction.AssetId, excludeTransactionId: transaction.Id, candidate: null);
+            if (positionError is not null)
+                return new Response<Transaction?>(null, 400, positionError);
 
             transaction.Delete();
             await context.SaveChangesAsync();
