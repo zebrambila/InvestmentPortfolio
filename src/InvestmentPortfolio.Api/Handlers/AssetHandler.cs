@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using System.ComponentModel.DataAnnotations;
 using InvestmentPortfolio.Core.Entities;
 using InvestmentPortfolio.Core.Enums;
@@ -16,8 +17,11 @@ namespace InvestmentPortfolio.Api.Handlers;
 public class AssetHandler(
     InvestmentContext context,
     IMarketDataService marketDataService,
-    IAssetPriceHistoryService priceHistoryService) : IAssetHandler
+    IAssetPriceHistoryService priceHistoryService,
+    ILogger<AssetHandler>? logger = null) : IAssetHandler
 {
+    private readonly ILogger _logger = logger ?? NullLogger<AssetHandler>.Instance;
+
     private const int MaxBulkAssets = 500;
     private const int DefaultDividendMonths = 12;
 
@@ -42,8 +46,9 @@ public class AssetHandler(
 
             return new Response<Asset?>(asset, 201, "Ativo criado com sucesso");
         }
-        catch
+        catch (Exception ex)
         {
+            _logger.LogError(ex, "Erro ao criar ativo (Ticker: {Ticker})", request.Ticker);
             return new Response<Asset?>(null, 500, "Erro ao criar ativo");
         }
     }
@@ -115,8 +120,9 @@ public class AssetHandler(
 
             return new Response<Asset?>(asset, 200, "Ativo atualizado com sucesso");
         }
-        catch
+        catch (Exception ex)
         {
+            _logger.LogError(ex, "Erro ao atualizar ativo (AssetId: {AssetId})", request.Id);
             return new Response<Asset?>(null, 500, "Erro ao atualizar ativo");
         }
     }
@@ -144,8 +150,9 @@ public class AssetHandler(
 
             return new Response<Asset?>(asset, 200, "Preço atualizado com sucesso");
         }
-        catch
+        catch (Exception ex)
         {
+            _logger.LogError(ex, "Erro ao atualizar preço (AssetId: {AssetId})", request.Id);
             return new Response<Asset?>(null, 500, "Erro ao atualizar preço");
         }
     }
@@ -165,8 +172,9 @@ public class AssetHandler(
 
             return new Response<Asset?>(asset, 200, "Ativo removido com sucesso");
         }
-        catch
+        catch (Exception ex)
         {
+            _logger.LogError(ex, "Erro ao remover ativo (AssetId: {AssetId})", request.Id);
             return new Response<Asset?>(null, 500, "Erro ao remover ativo");
         }
     }
@@ -183,8 +191,9 @@ public class AssetHandler(
 
             return new Response<Asset?>(asset, 200);
         }
-        catch
+        catch (Exception ex)
         {
+            _logger.LogError(ex, "Erro ao buscar ativo (AssetId: {AssetId})", request.Id);
             return new Response<Asset?>(null, 500, "Erro ao buscar ativo");
         }
     }
@@ -246,8 +255,9 @@ public class AssetHandler(
 
             return new AssetPagedResponse(paged, total, request.PageNumber, request.PageSize);
         }
-        catch
+        catch (Exception ex)
         {
+            _logger.LogError(ex, "Erro ao buscar ativos");
             return new AssetPagedResponse { Code = 500, Message = "Erro ao buscar ativos" };
         }
     }
@@ -286,8 +296,9 @@ public class AssetHandler(
             await RecordExecutionAsync(EJobType.SyncPrices, true, message, ct);
             return new Response<int>(updated, 200, message);
         }
-        catch
+        catch (Exception ex)
         {
+            _logger.LogError(ex, "Erro ao sincronizar preços");
             await RecordExecutionAsync(EJobType.SyncPrices, false, "Erro ao sincronizar preços", ct);
             return new Response<int>(0, 500, "Erro ao sincronizar preços");
         }
@@ -312,8 +323,9 @@ public class AssetHandler(
 
             return new Response<SyncStatusResponse?>(status, 200);
         }
-        catch
+        catch (Exception ex)
         {
+            _logger.LogError(ex, "Erro ao buscar status das sincronizações");
             return new Response<SyncStatusResponse?>(null, 500, "Erro ao buscar status das sincronizações");
         }
     }
@@ -331,9 +343,9 @@ public class AssetHandler(
 
             await context.SaveChangesAsync(ct);
         }
-        catch
+        catch (Exception ex)
         {
-            // ignorado intencionalmente
+            _logger.LogWarning(ex, "Falha ao registrar a execução da rotina {JobType}", jobType);
         }
     }
 
@@ -346,8 +358,9 @@ public class AssetHandler(
             await RecordExecutionAsync(EJobType.BackfillPrices, true, message, ct);
             return new Response<BackfillPricesResponse?>(result, 200, message);
         }
-        catch
+        catch (Exception ex)
         {
+            _logger.LogError(ex, "Erro no backfill de histórico de preços");
             await RecordExecutionAsync(EJobType.BackfillPrices, false, "Erro no backfill de histórico de preços", ct);
             return new Response<BackfillPricesResponse?>(null, 500, "Erro no backfill de histórico de preços");
         }
@@ -398,8 +411,9 @@ public class AssetHandler(
 
             return new Response<List<DividendEvent>?>(events, 200);
         }
-        catch
+        catch (Exception ex)
         {
+            _logger.LogError(ex, "Erro ao buscar eventos de dividendos (Ticker: {Ticker})", request.Ticker);
             return new Response<List<DividendEvent>?>(null, 500, "Erro ao buscar eventos de dividendos");
         }
     }

@@ -1,11 +1,17 @@
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using System.Text.Json;
 using InvestmentPortfolio.Core.Services;
 using Microsoft.Extensions.Configuration;
 
 namespace InvestmentPortfolio.Infra.Services;
 
-public class YahooFinanceMarketDataService(IHttpClientFactory httpClientFactory, IConfiguration configuration) : IMarketDataService
+public class YahooFinanceMarketDataService(
+    IHttpClientFactory httpClientFactory,
+    IConfiguration configuration,
+    ILogger<YahooFinanceMarketDataService>? logger = null) : IMarketDataService
 {
+    private readonly ILogger _logger = logger ?? NullLogger<YahooFinanceMarketDataService>.Instance;
     private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };
     private static readonly SemaphoreSlim Throttle = new(1, 1);
     private static DateTimeOffset _lastRequest = DateTimeOffset.MinValue;
@@ -84,7 +90,7 @@ public class YahooFinanceMarketDataService(IHttpClientFactory httpClientFactory,
 
     private int GetIntervalMs() => configuration.GetValue("MarketData:RequestIntervalMs", 300);
 
-    private static Task<AssetInfo?> FetchWithThrottleAsync(HttpClient client, string ticker, int intervalMs, CancellationToken ct)
+    private Task<AssetInfo?> FetchWithThrottleAsync(HttpClient client, string ticker, int intervalMs, CancellationToken ct)
         => ThrottledFetchAsync(intervalMs, ct, () => FetchAssetInfoAsync(client, ticker, ct));
 
     private static async Task<T> ThrottledFetchAsync<T>(int intervalMs, CancellationToken ct, Func<Task<T>> fetch)
@@ -105,7 +111,7 @@ public class YahooFinanceMarketDataService(IHttpClientFactory httpClientFactory,
         }
     }
     
-    private static async Task<AssetInfo?> FetchAssetInfoAsync(HttpClient client, string ticker, CancellationToken ct)
+    private async Task<AssetInfo?> FetchAssetInfoAsync(HttpClient client, string ticker, CancellationToken ct)
     {
         try
         {
@@ -126,13 +132,14 @@ public class YahooFinanceMarketDataService(IHttpClientFactory httpClientFactory,
 
             return new AssetInfo(name, price);
         }
-        catch
+        catch (Exception ex)
         {
+            _logger.LogError(ex, "Erro ao consultar cotação na API externa (Ticker: {Ticker})", ticker);
             return null;
         }
     }
 
-    private static async Task<List<(DateTime Date, decimal Close)>> FetchHistoricalSeriesAsync(HttpClient client, string ticker, DateTime periodFrom, DateTime periodTo, CancellationToken ct)
+    private async Task<List<(DateTime Date, decimal Close)>> FetchHistoricalSeriesAsync(HttpClient client, string ticker, DateTime periodFrom, DateTime periodTo, CancellationToken ct)
     {
         try
         {
@@ -162,13 +169,14 @@ public class YahooFinanceMarketDataService(IHttpClientFactory httpClientFactory,
 
             return [.. series.OrderBy(p => p.Date)];
         }
-        catch
+        catch (Exception ex)
         {
+            _logger.LogError(ex, "Erro ao consultar histórico de preços na API externa (Ticker: {Ticker})", ticker);
             return [];
         }
     }
 
-    private static async Task<List<DividendEvent>> FetchDividendEventsAsync(HttpClient client, string ticker, DateTime periodFrom, DateTime periodTo, CancellationToken ct)
+    private async Task<List<DividendEvent>> FetchDividendEventsAsync(HttpClient client, string ticker, DateTime periodFrom, DateTime periodTo, CancellationToken ct)
     {
         try
         {
@@ -196,8 +204,9 @@ public class YahooFinanceMarketDataService(IHttpClientFactory httpClientFactory,
 
             return [.. result.OrderBy(e => e.Date)];
         }
-        catch
+        catch (Exception ex)
         {
+            _logger.LogError(ex, "Erro ao consultar dividendos na API externa (Ticker: {Ticker})", ticker);
             return [];
         }
     }

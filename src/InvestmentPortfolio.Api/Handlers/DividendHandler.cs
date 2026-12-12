@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using InvestmentPortfolio.Core.Entities;
 using InvestmentPortfolio.Core.Handlers;
 using InvestmentPortfolio.Core.Queries;
@@ -11,8 +12,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace InvestmentPortfolio.Api.Handlers;
 
-public class DividendHandler(InvestmentContext context) : IDividendHandler
+public class DividendHandler(InvestmentContext context,
+    ILogger<DividendHandler>? logger = null) : IDividendHandler
 {
+    private readonly ILogger _logger = logger ?? NullLogger<DividendHandler>.Instance;
+
     public async Task<Response<Dividend?>> CreateAsync(CreateDividendRequest request)
     {
         try
@@ -24,8 +28,9 @@ public class DividendHandler(InvestmentContext context) : IDividendHandler
 
             return new Response<Dividend?>(dividend, 201, "Dividendo criado com sucesso");
         }
-        catch
+        catch (Exception ex)
         {
+            _logger.LogError(ex, "Erro ao criar dividendo (AssetId: {AssetId})", request.AssetId);
             return new Response<Dividend?>(null, 500, "Erro ao criar dividendo");
         }
     }
@@ -46,8 +51,9 @@ public class DividendHandler(InvestmentContext context) : IDividendHandler
 
             return new Response<Dividend?>(dividend, 200, "Dividendo atualizado com sucesso");
         }
-        catch
+        catch (Exception ex)
         {
+            _logger.LogError(ex, "Erro ao atualizar dividendo (DividendId: {DividendId})", request.Id);
             return new Response<Dividend?>(null, 500, "Erro ao atualizar dividendo");
         }
     }
@@ -67,8 +73,9 @@ public class DividendHandler(InvestmentContext context) : IDividendHandler
 
             return new Response<Dividend?>(dividend, 200, "Dividendo removido com sucesso");
         }
-        catch
+        catch (Exception ex)
         {
+            _logger.LogError(ex, "Erro ao remover dividendo (DividendId: {DividendId})", request.Id);
             return new Response<Dividend?>(null, 500, "Erro ao remover dividendo");
         }
     }
@@ -85,8 +92,9 @@ public class DividendHandler(InvestmentContext context) : IDividendHandler
 
             return new Response<Dividend?>(dividend, 200);
         }
-        catch
+        catch (Exception ex)
         {
+            _logger.LogError(ex, "Erro ao buscar dividendo (DividendId: {DividendId})", request.Id);
             return new Response<Dividend?>(null, 500, "Erro ao buscar dividendo");
         }
     }
@@ -111,8 +119,9 @@ public class DividendHandler(InvestmentContext context) : IDividendHandler
 
             return new PagedResponse<List<Dividend>?>(dividends, total, request.PageNumber, request.PageSize);
         }
-        catch
+        catch (Exception ex)
         {
+            _logger.LogError(ex, "Erro ao buscar dividendos");
             return new PagedResponse<List<Dividend>?>(null, 0, request.PageNumber, request.PageSize)
             {
                 Code = 500,
@@ -151,8 +160,9 @@ public class DividendHandler(InvestmentContext context) : IDividendHandler
 
             return new Response<DividendSummaryByMonthResponse?>(summary, 200);
         }
-        catch
+        catch (Exception ex)
         {
+            _logger.LogError(ex, "Erro ao calcular resumo de dividendos por mês");
             return new Response<DividendSummaryByMonthResponse?>(null, 500, "Erro ao calcular resumo de dividendos por mês");
         }
     }
@@ -194,8 +204,9 @@ public class DividendHandler(InvestmentContext context) : IDividendHandler
 
             return new Response<DividendSummaryByAssetResponse?>(summary, 200);
         }
-        catch
+        catch (Exception ex)
         {
+            _logger.LogError(ex, "Erro ao calcular resumo de dividendos por ativo");
             return new Response<DividendSummaryByAssetResponse?>(null, 500, "Erro ao calcular resumo de dividendos por ativo");
         }
     }

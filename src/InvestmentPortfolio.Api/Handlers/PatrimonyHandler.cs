@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using InvestmentPortfolio.Core.Enums;
 using InvestmentPortfolio.Core.Handlers;
 using InvestmentPortfolio.Core.Requests.Patrimony;
@@ -9,8 +10,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace InvestmentPortfolio.Api.Handlers;
 
-public class PatrimonyHandler(InvestmentContext context) : IPatrimonyHandler
+public class PatrimonyHandler(InvestmentContext context,
+    ILogger<PatrimonyHandler>? logger = null) : IPatrimonyHandler
 {
+    private readonly ILogger _logger = logger ?? NullLogger<PatrimonyHandler>.Instance;
+
     public async Task<Response<PatrimonyEvolutionResponse?>> GetEvolutionByMonthAsync(GetPatrimonyEvolutionRequest request)
     {
         try
@@ -104,8 +108,9 @@ public class PatrimonyHandler(InvestmentContext context) : IPatrimonyHandler
 
             return new Response<PatrimonyEvolutionResponse?>(new PatrimonyEvolutionResponse { Months = monthResponses }, 200);
         }
-        catch
+        catch (Exception ex)
         {
+            _logger.LogError(ex, "Erro ao calcular evolução patrimonial");
             return new Response<PatrimonyEvolutionResponse?>(null, 500, "Erro ao calcular evolução patrimonial");
         }
     }

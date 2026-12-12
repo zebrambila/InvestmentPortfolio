@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using InvestmentPortfolio.Core.Entities;
 using InvestmentPortfolio.Core.Enums;
 using InvestmentPortfolio.Core.Handlers;
@@ -11,8 +12,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace InvestmentPortfolio.Api.Handlers;
 
-public class TransactionHandler(InvestmentContext context) : ITransactionHandler
+public class TransactionHandler(InvestmentContext context,
+    ILogger<TransactionHandler>? logger = null) : ITransactionHandler
 {
+    private readonly ILogger _logger = logger ?? NullLogger<TransactionHandler>.Instance;
+
     private sealed record PositionMovement(DateTime Date, EOperationType Side, decimal Quantity);
 
     /// <summary>
@@ -72,8 +76,9 @@ public class TransactionHandler(InvestmentContext context) : ITransactionHandler
 
             return new Response<Transaction?>(transaction, 201, "Operação criada com sucesso");
         }
-        catch
+        catch (Exception ex)
         {
+            _logger.LogError(ex, "Erro ao criar operação (AssetId: {AssetId})", request.AssetId);
             return new Response<Transaction?>(null, 500, "Erro ao criar operação");
         }
     }
@@ -99,8 +104,9 @@ public class TransactionHandler(InvestmentContext context) : ITransactionHandler
 
             return new Response<Transaction?>(transaction, 200, "Operação atualizada com sucesso");
         }
-        catch
+        catch (Exception ex)
         {
+            _logger.LogError(ex, "Erro ao atualizar operação (TransactionId: {TransactionId})", request.Id);
             return new Response<Transaction?>(null, 500, "Erro ao atualizar operação");
         }
     }
@@ -125,8 +131,9 @@ public class TransactionHandler(InvestmentContext context) : ITransactionHandler
 
             return new Response<Transaction?>(transaction, 200, "Operação removida com sucesso");
         }
-        catch
+        catch (Exception ex)
         {
+            _logger.LogError(ex, "Erro ao remover operação (TransactionId: {TransactionId})", request.Id);
             return new Response<Transaction?>(null, 500, "Erro ao remover operação");
         }
     }
@@ -144,8 +151,9 @@ public class TransactionHandler(InvestmentContext context) : ITransactionHandler
 
             return new Response<Transaction?>(transaction, 200);
         }
-        catch
+        catch (Exception ex)
         {
+            _logger.LogError(ex, "Erro ao buscar operação (TransactionId: {TransactionId})", request.Id);
             return new Response<Transaction?>(null, 500, "Erro ao buscar operação");
         }
     }
@@ -185,8 +193,9 @@ public class TransactionHandler(InvestmentContext context) : ITransactionHandler
 
             return new TransactionPagedResponse(transactions, total, request.PageNumber, request.PageSize, summary);
         }
-        catch
+        catch (Exception ex)
         {
+            _logger.LogError(ex, "Erro ao buscar operações");
             return new TransactionPagedResponse
             {
                 Code = 500,

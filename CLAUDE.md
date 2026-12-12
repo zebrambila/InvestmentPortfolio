@@ -64,7 +64,7 @@ Follow these in any new or changed code:
 - **Input validation**: `AddValidation()` enforces DataAnnotations on endpoint requests. Every request property needs its rules: `[Range]`/`[MaxLength]` for values, `[EnumDataType]` for enums, `[NotDefault]` (`Core/Validation`) for `Guid`/`DateTime`. Cover new rules in `Tests/Requests/RequestValidationTests.cs`.
 - **Bulk endpoints**: use `.DisableValidation()` and validate row by row in the handler, so one bad row does not reject the batch.
 - **Secrets**: never commit passwords, tokens or connection strings, including in docs and compose files. Use User Secrets or `.env`.
-- **Errors**: never return `ex.Message` or stack traces to the client; log them with `ILogger`.
+- **Errors**: never return `ex.Message` or stack traces to the client. Every `catch` logs the exception with `ILogger`.
 - **External data**: do not persist a fallback value (such as price `0`) when the market data API fails. Validate and URL-escape values placed in outbound URLs.
 - **HTTP semantics**: `GET` must not write to the database. `UseOriginCheck` rejects writes from browser origins not in `Cors:AllowedOrigins`.
 - **Limits**: cap page sizes, date ranges and any client-controlled loop, using the constants in `Core/Configuration.cs`. Endpoints that call the external API in bulk use `.RequireRateLimiting(BuilderExtension.ExternalApiRateLimit)`.
@@ -76,6 +76,6 @@ Not fixed yet; do not copy these patterns:
 - No authentication or authorization on any endpoint. The compose file publishes the API on all interfaces in `Development`.
 - Creating an asset without a price saves `0` when the Yahoo lookup fails.
 - Position check in `TransactionHandler` is not safe under concurrent requests.
-- `AssetPriceHistoryService` returns `ex.Message`; handlers swallow exceptions without logging.
+- `AssetPriceHistoryService` returns `ex.Message`.
 - The app connects as the `postgres` superuser (`scripts/criar-usuario-app.sql` creates a restricted user).
 - The container runs as root.
