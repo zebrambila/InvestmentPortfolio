@@ -86,6 +86,23 @@ public class AssetHandlerTests
     }
 
     [TestMethod]
+    [DataRow(null)]
+    [DataRow(0)]
+    public async Task Dado_CotacaoIndisponivel_Quando_UpdatePriceAsyncSemPreco_Entao_MantemPrecoAnterior(int? cotacao)
+    {
+        using var ctx = InvestmentContextFake.Create();
+        var market = new MarketDataServiceFake(prices: new() { ["PETR4"] = cotacao });
+        var handler = new AssetHandler(ctx, market, new AssetPriceHistoryServiceFake());
+        var created = await handler.CreateAsync(new CreateAssetRequest { Ticker = "PETR4", Name = "Petrobras", Type = EAssetType.Ações, Price = 30m });
+
+        var response = await handler.UpdatePriceAsync(new UpdateAssetPriceRequest { Id = created.Data!.Id });
+
+        Assert.AreEqual(502, response.Code);
+        var inDb = await ctx.Assets.FindAsync(created.Data!.Id);
+        Assert.AreEqual(30m, inDb!.CurrentPrice);
+    }
+
+    [TestMethod]
     public async Task Dado_AssetExistente_Quando_DeleteAsyncChamado_Entao_ExclusaoLogicaAplicada()
     {
         using var ctx = InvestmentContextFake.Create();
@@ -154,7 +171,7 @@ public class AssetHandlerTests
     }
 
     [TestMethod]
-    public async Task Dado_PosicaoEmDoisCustodiantes_Quando_GetDividendEventsAsyncChamado_Entao_CriaDividendoUnicoNaItauComPosicaoTotal()
+    public async Task Dado_PosicaoEmDoisCustodiantes_Quando_SyncDividendEventsAsyncChamado_Entao_CriaDividendoUnicoNaItauComPosicaoTotal()
     {
         using var ctx = InvestmentContextFake.Create();
         var eventDate = new DateTime(2026, 6, 10);
@@ -170,7 +187,7 @@ public class AssetHandlerTests
         ctx.Transactions.Add(new Transaction(assetId, EOperationType.Compra, 50m, 30m, eventDate.AddMonths(-1), ECustodian.Itau));
         await ctx.SaveChangesAsync();
 
-        var response = await handler.GetDividendEventsAsync(new GetAssetDividendEventsRequest { Ticker = "PETR4", From = eventDate, To = eventDate });
+        var response = await handler.SyncDividendEventsAsync(new GetAssetDividendEventsRequest { Ticker = "PETR4", From = eventDate, To = eventDate });
 
         Assert.AreEqual(200, response.Code);
         var dividends = ctx.Dividends.Where(d => d.AssetId == assetId).ToList();
@@ -180,7 +197,7 @@ public class AssetHandlerTests
     }
 
     [TestMethod]
-    public async Task Dado_DividendoJaInserido_Quando_GetDividendEventsAsyncChamadoNovamente_Entao_NaoDuplica()
+    public async Task Dado_DividendoJaInserido_Quando_SyncDividendEventsAsyncChamadoNovamente_Entao_NaoDuplica()
     {
         using var ctx = InvestmentContextFake.Create();
         var eventDate = new DateTime(2026, 6, 10);
@@ -196,10 +213,28 @@ public class AssetHandlerTests
         await ctx.SaveChangesAsync();
 
         var request = new GetAssetDividendEventsRequest { Ticker = "PETR4", From = eventDate, To = eventDate };
-        await handler.GetDividendEventsAsync(request);
-        await handler.GetDividendEventsAsync(request);
+        await handler.SyncDividendEventsAsync(request);
+        await handler.SyncDividendEventsAsync(request);
 
         var dividends = ctx.Dividends.Where(d => d.AssetId == assetId).ToList();
         Assert.HasCount(1, dividends);
+    }
+
+    [TestMethod]
+    public async Task Dado_EventosNaApi_Quando_GetDividendEventsAsyncChamado_Entao_NaoGravaNada()
+    {
+        using var ctx = InvestmentContextFake.Create();
+        var asset = new Asset("PETR4", "Petrobras", EAssetType.Ações);
+        ctx.Assets.Add(asset);
+        ctx.Transactions.Add(new Transaction(asset.Id, EOperationType.Compra, 10, 30m, DateTime.Today.AddMonths(-2), ECustodian.Itau));
+        await ctx.SaveChangesAsync();
+        var eventDate = DateTime.Today.AddMonths(-1);
+        var market = new MarketDataServiceFake(dividendEvents: new() { ["PETR4"] = [new DividendEvent(eventDate, 1m)] });
+        var handler = new AssetHandler(ctx, market, new AssetPriceHistoryServiceFake());
+
+        var response = await handler.GetDividendEventsAsync(new GetAssetDividendEventsRequest { Ticker = "PETR4" });
+
+        Assert.HasCount(1, response.Data!);
+        Assert.AreEqual(0, ctx.Dividends.Count());
     }
 }

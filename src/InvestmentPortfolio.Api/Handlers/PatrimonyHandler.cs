@@ -19,6 +19,11 @@ public class PatrimonyHandler(InvestmentContext context) : IPatrimonyHandler
             var dateTo = request.DateTo?.Date ?? today;
             var dateFrom = request.DateFrom?.Date ?? new DateTime(dateTo.Year, dateTo.Month, 1).AddMonths(-11);
 
+            var monthCount = (dateTo.Year - dateFrom.Year) * 12 + dateTo.Month - dateFrom.Month + 1;
+            if (monthCount > Core.Configuration.MaxPeriodMonths)
+                return new Response<PatrimonyEvolutionResponse?>(null, 400,
+                    $"O período não pode passar de {Core.Configuration.MaxPeriodMonths} meses");
+
             var months = GetMonthRange(dateFrom, dateTo);
             if (months.Count == 0)
                 return new Response<PatrimonyEvolutionResponse?>(new PatrimonyEvolutionResponse(), 200);

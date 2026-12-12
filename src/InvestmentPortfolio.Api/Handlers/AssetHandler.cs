@@ -108,7 +108,7 @@ public class AssetHandler(
             asset.Update(request.Ticker, name, request.Type);
 
             var price = request.Price is null or 0 ? info?.Price : request.Price;
-            if (price.HasValue)
+            if (price is > 0)
                 asset.UpdateCurrentPrice(price.Value);
 
             await context.SaveChangesAsync();
@@ -132,10 +132,14 @@ public class AssetHandler(
                 return new Response<Asset?>(null, 404, "Ativo não encontrado");
 
             var price = (request.CurrentPrice is null or 0)
-                ? await marketDataService.GetCurrentPriceAsync(asset.Ticker) ?? 0
-                : request.CurrentPrice.Value;
+                ? await marketDataService.GetCurrentPriceAsync(asset.Ticker)
+                : request.CurrentPrice;
 
-            asset.UpdateCurrentPrice(price);
+            // Sem cotação, mantém o preço anterior em vez de gravar 0.
+            if (price is not > 0)
+                return new Response<Asset?>(null, 502, "Cotação indisponível. O preço anterior foi mantido.");
+
+            asset.UpdateCurrentPrice(price.Value);
             await context.SaveChangesAsync();
 
             return new Response<Asset?>(asset, 200, "Preço atualizado com sucesso");
@@ -268,7 +272,7 @@ public class AssetHandler(
             var updated = 0;
             foreach (var asset in assets)
             {
-                if (prices.TryGetValue(asset.Ticker.ToUpper(), out var price) && price.HasValue)
+                if (prices.TryGetValue(asset.Ticker.ToUpper(), out var price) && price is > 0)
                 {
                     asset.UpdateCurrentPrice(price.Value);
                     updated++;
@@ -349,7 +353,13 @@ public class AssetHandler(
         }
     }
 
-    public async Task<Response<List<DividendEvent>?>> GetDividendEventsAsync(GetAssetDividendEventsRequest request, CancellationToken ct = default)
+    public Task<Response<List<DividendEvent>?>> GetDividendEventsAsync(GetAssetDividendEventsRequest request, CancellationToken ct = default)
+        => FetchDividendEventsAsync(request, persist: false, ct);
+
+    public Task<Response<List<DividendEvent>?>> SyncDividendEventsAsync(GetAssetDividendEventsRequest request, CancellationToken ct = default)
+        => FetchDividendEventsAsync(request, persist: true, ct);
+
+    private async Task<Response<List<DividendEvent>?>> FetchDividendEventsAsync(GetAssetDividendEventsRequest request, bool persist, CancellationToken ct)
     {
         try
         {
@@ -361,6 +371,12 @@ public class AssetHandler(
 
             if (request.From.HasValue && request.To.HasValue && request.From.Value.Date > request.To.Value.Date)
                 return new Response<List<DividendEvent>?>(null, 400, "A data inicial não pode ser posterior à data final");
+
+            if (request.Months > Core.Configuration.MaxPeriodMonths
+                || (request.From.HasValue && request.To.HasValue
+                    && request.From.Value.Date < request.To.Value.Date.AddMonths(-Core.Configuration.MaxPeriodMonths)))
+                return new Response<List<DividendEvent>?>(null, 400,
+                    $"O período não pode passar de {Core.Configuration.MaxPeriodMonths} meses");
 
             DateTime periodFrom, periodTo;
             if (request.From.HasValue && request.To.HasValue)
@@ -377,7 +393,7 @@ public class AssetHandler(
 
             var events = await marketDataService.GetDividendEventsAsync(asset.Ticker, periodFrom, periodTo, ct);
 
-            if (events.Count > 0)
+            if (persist && events.Count > 0)
                 await PersistDividendEventsAsync(asset.Id, events, ct);
 
             return new Response<List<DividendEvent>?>(events, 200);

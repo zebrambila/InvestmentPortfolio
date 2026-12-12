@@ -56,3 +56,26 @@ Three-project layered solution plus a test project, all targeting `net10.0` with
 - **Handlers**: wrap logic in try/catch and return `Response` with code 500 and a Portuguese message on unexpected failure — do not let exceptions bubble to the endpoint.
 - **New endpoint checklist**: add a `Request` in `Core/Requests/<Feature>/`, a method on the `I<Feature>Handler` interface and its handler implementation, a static `Endpoints/<Feature>/<Action>Endpoint.cs` with `Map()`, and register that `Map(app)` call in `Program.cs` under the matching `// <Feature>` comment block.
 - **Market data**: `IMarketDataService` (ticker price lookup, dividend events) is Yahoo-Finance-backed today; `IAssetPriceHistoryService` handles historical price backfill. Both are swappable via DI (registered in `BuilderExtension.AddMarketData`).
+
+## Security rules
+
+Follow these in any new or changed code:
+
+- **Input validation**: `AddValidation()` enforces DataAnnotations on endpoint requests. Every request property needs its rules: `[Range]`/`[MaxLength]` for values, `[EnumDataType]` for enums, `[NotDefault]` (`Core/Validation`) for `Guid`/`DateTime`. Cover new rules in `Tests/Requests/RequestValidationTests.cs`.
+- **Bulk endpoints**: use `.DisableValidation()` and validate row by row in the handler, so one bad row does not reject the batch.
+- **Secrets**: never commit passwords, tokens or connection strings, including in docs and compose files. Use User Secrets or `.env`.
+- **Errors**: never return `ex.Message` or stack traces to the client; log them with `ILogger`.
+- **External data**: do not persist a fallback value (such as price `0`) when the market data API fails. Validate and URL-escape values placed in outbound URLs.
+- **HTTP semantics**: `GET` must not write to the database. `UseOriginCheck` rejects writes from browser origins not in `Cors:AllowedOrigins`.
+- **Limits**: cap page sizes, date ranges and any client-controlled loop, using the constants in `Core/Configuration.cs`. Endpoints that call the external API in bulk use `.RequireRateLimiting(BuilderExtension.ExternalApiRateLimit)`.
+
+### Known open gaps
+
+Not fixed yet; do not copy these patterns:
+
+- No authentication or authorization on any endpoint. The compose file publishes the API on all interfaces in `Development`.
+- Creating an asset without a price saves `0` when the Yahoo lookup fails.
+- Position check in `TransactionHandler` is not safe under concurrent requests.
+- `AssetPriceHistoryService` returns `ex.Message`; handlers swallow exceptions without logging.
+- The app connects as the `postgres` superuser (`scripts/criar-usuario-app.sql` creates a restricted user).
+- The container runs as root.

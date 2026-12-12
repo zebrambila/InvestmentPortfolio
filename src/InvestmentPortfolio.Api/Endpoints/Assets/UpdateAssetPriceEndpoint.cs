@@ -14,13 +14,14 @@ public static class UpdateAssetPriceEndpoint
         {
             request.Id = id;
             var result = await handler.UpdatePriceAsync(request);
-            return result.IsSuccess ? Results.Ok(result) : Results.NotFound(result);
+            return result.IsSuccess ? Results.Ok(result) : Results.Json(result, statusCode: result.Code);
         })
         .WithName("UpdateAssetPrice")
         .WithTags("Assets")
         .WithSummary("Atualizar preço atual")
         .WithDescription("Atualiza o preço de mercado atual do ativo (inserção manual).")
         .Produces<Response<Asset>>(StatusCodes.Status200OK)
-        .Produces<Response<Asset>>(StatusCodes.Status404NotFound);
+        .Produces<Response<Asset>>(StatusCodes.Status404NotFound)
+        .Produces<Response<Asset>>(StatusCodes.Status502BadGateway);
     }
 }

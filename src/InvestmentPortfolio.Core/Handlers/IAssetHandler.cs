@@ -20,4 +20,5 @@ public interface IAssetHandler
     Task<Response<BackfillPricesResponse?>> BackfillPricesAsync(BackfillPricesRequest request, CancellationToken ct = default);
     Task<Response<SyncStatusResponse?>> GetSyncStatusAsync(CancellationToken ct = default);
     Task<Response<List<DividendEvent>?>> GetDividendEventsAsync(GetAssetDividendEventsRequest request, CancellationToken ct = default);
+    Task<Response<List<DividendEvent>?>> SyncDividendEventsAsync(GetAssetDividendEventsRequest request, CancellationToken ct = default);
 }

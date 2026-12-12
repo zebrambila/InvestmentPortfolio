@@ -6,11 +6,11 @@ namespace InvestmentPortfolio.Core.Entities;
 public class Asset : AuditableEntity
 {
     [Required]
-    [MaxLength(10)]
+    [MaxLength(Configuration.MaxTickerLength)]
     public string Ticker { get; private set; } = string.Empty;
 
     [Required]
-    [MaxLength(200)]
+    [MaxLength(Configuration.MaxNameLength)]
     public string Name { get; private set; } = string.Empty;
 
     [Required]

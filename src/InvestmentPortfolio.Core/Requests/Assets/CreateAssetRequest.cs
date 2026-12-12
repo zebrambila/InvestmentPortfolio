@@ -6,13 +6,15 @@ namespace InvestmentPortfolio.Core.Requests.Assets;
 public class CreateAssetRequest
 {
     [Required(ErrorMessage = "O ticker é obrigatório")]
-    [MaxLength(10, ErrorMessage = "O ticker deve ter no máximo 10 caracteres")]
+    [MaxLength(Core.Configuration.MaxTickerLength, ErrorMessage = "O ticker deve ter no máximo {1} caracteres")]
+    [RegularExpression(Core.Configuration.TickerPattern, ErrorMessage = "O ticker deve conter apenas letras e números")]
     public string Ticker { get; set; } = string.Empty;
 
-    [MaxLength(200, ErrorMessage = "O nome deve ter no máximo 200 caracteres")]
+    [MaxLength(Core.Configuration.MaxNameLength, ErrorMessage = "O nome deve ter no máximo {1} caracteres")]
     public string? Name { get; set; }
 
     [Required(ErrorMessage = "O tipo é obrigatório")]
+    [EnumDataType(typeof(EAssetType), ErrorMessage = "O tipo do ativo é inválido")]
     public EAssetType Type { get; set; }
 
     [Range(0.01, double.MaxValue, ErrorMessage = "O preço deve ser maior que zero")]

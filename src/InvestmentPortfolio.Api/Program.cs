@@ -14,7 +14,10 @@ builder.AddDatabase();
 builder.AddHandlers();
 builder.AddMarketData();
 builder.AddCors();
+builder.AddRateLimits();
 builder.AddSwagger();
+builder.AddValidationErrorResponse();
+builder.Services.AddValidation();
 
 var app = builder.Build();
 
@@ -30,6 +33,8 @@ if (app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 app.UseCors("Frontend");
+app.UseOriginCheck();
+app.UseRateLimiter();
 
 // Assets
 CreateAssetEndpoint.Map(app);
@@ -40,6 +45,7 @@ SyncAssetPricesEndpoint.Map(app);
 BackfillPricesEndpoint.Map(app);
 GetSyncStatusEndpoint.Map(app);
 GetAssetDividendEventsEndpoint.Map(app);
+SyncAssetDividendsEndpoint.Map(app);
 DeleteAssetEndpoint.Map(app);
 GetAssetByIdEndpoint.Map(app);
 GetAllAssetsEndpoint.Map(app);

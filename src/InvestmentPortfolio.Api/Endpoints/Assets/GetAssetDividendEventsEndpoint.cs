@@ -1,3 +1,4 @@
+using InvestmentPortfolio.Api.Extensions;
 using InvestmentPortfolio.Core.Handlers;
 using InvestmentPortfolio.Core.Requests.Assets;
 using InvestmentPortfolio.Core.Responses;
@@ -15,6 +16,7 @@ public static class GetAssetDividendEventsEndpoint
             var result = await handler.GetDividendEventsAsync(new GetAssetDividendEventsRequest { Ticker = ticker, Months = months, From = from, To = to }, ct);
             return result.IsSuccess ? Results.Ok(result) : Results.StatusCode(result.Code);
         })
+        .RequireRateLimiting(BuilderExtension.ExternalApiRateLimit)
         .WithName("GetAssetDividendEvents")
         .WithTags("Assets")
         .WithSummary("Buscar eventos de dividendos de um ativo")

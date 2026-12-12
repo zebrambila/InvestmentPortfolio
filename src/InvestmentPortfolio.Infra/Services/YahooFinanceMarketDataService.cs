@@ -73,6 +73,15 @@ public class YahooFinanceMarketDataService(IHttpClientFactory httpClientFactory,
             () => FetchDividendEventsAsync(client, ticker.ToUpper(), periodFrom, periodTo, ct));
     }
 
+    // Só a data do calendário importa: o Kind é ignorado, pois DateTime.Now é Local
+    // e new DateTimeOffset(local, TimeSpan.Zero) lança exceção fora do UTC.
+    private static long ToUnixSeconds(DateTime date)
+        => new DateTimeOffset(date.Ticks, TimeSpan.Zero).ToUnixTimeSeconds();
+
+    // Kind=Unspecified: o Npgsql recusa Kind=Utc em colunas "timestamp without time zone".
+    private static DateTime FromUnixSeconds(long seconds)
+        => DateTimeOffset.FromUnixTimeSeconds(seconds).DateTime.Date;
+
     private int GetIntervalMs() => configuration.GetValue("MarketData:RequestIntervalMs", 300);
 
     private static Task<AssetInfo?> FetchWithThrottleAsync(HttpClient client, string ticker, int intervalMs, CancellationToken ct)
@@ -100,7 +109,7 @@ public class YahooFinanceMarketDataService(IHttpClientFactory httpClientFactory,
     {
         try
         {
-            var response = await client.GetAsync($"v8/finance/chart/{ticker}.SA?interval=1d&range=1d", ct);
+            var response = await client.GetAsync($"v8/finance/chart/{Uri.EscapeDataString(ticker)}.SA?interval=1d&range=1d", ct);
             if (!response.IsSuccessStatusCode)
                 return null;
 
@@ -127,10 +136,10 @@ public class YahooFinanceMarketDataService(IHttpClientFactory httpClientFactory,
     {
         try
         {
-            var period1 = new DateTimeOffset(periodFrom, TimeSpan.Zero).ToUnixTimeSeconds();
-            var period2 = new DateTimeOffset(periodTo, TimeSpan.Zero).ToUnixTimeSeconds();
+            var period1 = ToUnixSeconds(periodFrom);
+            var period2 = ToUnixSeconds(periodTo);
 
-            var response = await client.GetAsync($"v8/finance/chart/{ticker}.SA?interval=1d&period1={period1}&period2={period2}", ct);
+            var response = await client.GetAsync($"v8/finance/chart/{Uri.EscapeDataString(ticker)}.SA?interval=1d&period1={period1}&period2={period2}", ct);
             if (!response.IsSuccessStatusCode)
                 return [];
 
@@ -147,7 +156,7 @@ public class YahooFinanceMarketDataService(IHttpClientFactory httpClientFactory,
                 if (closes[i].ValueKind != JsonValueKind.Number)
                     continue;
 
-                var date = DateTimeOffset.FromUnixTimeSeconds(timestamps[i].GetInt64()).UtcDateTime.Date;
+                var date = FromUnixSeconds(timestamps[i].GetInt64());
                 series.Add((date, closes[i].GetDecimal()));
             }
 
@@ -163,10 +172,10 @@ public class YahooFinanceMarketDataService(IHttpClientFactory httpClientFactory,
     {
         try
         {
-            var period1 = new DateTimeOffset(periodFrom, TimeSpan.Zero).ToUnixTimeSeconds();
-            var period2 = new DateTimeOffset(periodTo, TimeSpan.Zero).ToUnixTimeSeconds();
+            var period1 = ToUnixSeconds(periodFrom);
+            var period2 = ToUnixSeconds(periodTo);
 
-            var response = await client.GetAsync($"v8/finance/chart/{ticker}.SA?interval=1d&period1={period1}&period2={period2}&events=div", ct);
+            var response = await client.GetAsync($"v8/finance/chart/{Uri.EscapeDataString(ticker)}.SA?interval=1d&period1={period1}&period2={period2}&events=div", ct);
             if (!response.IsSuccessStatusCode)
                 return [];
 
@@ -180,7 +189,7 @@ public class YahooFinanceMarketDataService(IHttpClientFactory httpClientFactory,
             var result = new List<DividendEvent>();
             foreach (var dividend in dividends.EnumerateObject())
             {
-                var date = DateTimeOffset.FromUnixTimeSeconds(dividend.Value.GetProperty("date").GetInt64()).UtcDateTime.Date;
+                var date = FromUnixSeconds(dividend.Value.GetProperty("date").GetInt64());
                 var amount = dividend.Value.GetProperty("amount").GetDecimal();
                 result.Add(new DividendEvent(date, amount));
             }

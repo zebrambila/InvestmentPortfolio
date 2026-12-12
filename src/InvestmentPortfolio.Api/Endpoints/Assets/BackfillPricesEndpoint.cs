@@ -1,3 +1,4 @@
+using InvestmentPortfolio.Api.Extensions;
 using InvestmentPortfolio.Core.Handlers;
 using InvestmentPortfolio.Core.Requests.Assets;
 using InvestmentPortfolio.Core.Responses;
@@ -15,6 +16,7 @@ public static class BackfillPricesEndpoint
             var result = await handler.BackfillPricesAsync(request ?? new BackfillPricesRequest(), ct);
             return result.IsSuccess ? Results.Ok(result) : Results.StatusCode(result.Code);
         })
+        .RequireRateLimiting(BuilderExtension.ExternalApiRateLimit)
         .WithName("BackfillAssetPrices")
         .WithTags("Assets")
         .WithSummary("Preencher histórico de preços retroativo")

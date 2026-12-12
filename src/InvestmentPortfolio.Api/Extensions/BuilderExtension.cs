@@ -1,3 +1,7 @@
+using Microsoft.AspNetCore.RateLimiting;
+using InvestmentPortfolio.Core.Responses;
+using InvestmentPortfolio.Core.Responses.Commom;
+using System.Threading.RateLimiting;
 using System.Text.Json.Serialization;
 using InvestmentPortfolio.Api.Handlers;
 using InvestmentPortfolio.Api.Services;
@@ -46,10 +50,50 @@ public static class BuilderExtension
         builder.Services.AddScoped<IAssetPriceHistoryService, AssetPriceHistoryService>();
     }
 
+    // Erros de validação levam os mesmos campos de Response<T> (message, code, isSuccess), que o frontend lê.
+    public static void AddValidationErrorResponse(this WebApplicationBuilder builder)
+    {
+        builder.Services.AddProblemDetails(opts => opts.CustomizeProblemDetails = context =>
+        {
+            if (context.ProblemDetails is not HttpValidationProblemDetails validation)
+                return;
+
+            validation.Extensions["message"] = string.Join(" ", validation.Errors.SelectMany(e => e.Value));
+            validation.Extensions["code"] = StatusCodes.Status400BadRequest;
+            validation.Extensions["isSuccess"] = false;
+        });
+    }
+
+    public const string ExternalApiRateLimit = "external-api";
+
+    public static void AddRateLimits(this WebApplicationBuilder builder)
+    {
+        builder.Services.AddRateLimiter(opts =>
+        {
+            opts.AddPolicy(ExternalApiRateLimit, context => RateLimitPartition.GetFixedWindowLimiter(
+                context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = Core.Configuration.ExternalRequestsPerMinute,
+                    Window = TimeSpan.FromMinutes(1)
+                }));
+
+            opts.OnRejected = async (context, ct) =>
+            {
+                context.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+                await context.HttpContext.Response.WriteAsJsonAsync(
+                    new Response<object?>(null, StatusCodes.Status429TooManyRequests,
+                        "Muitas requisições. Aguarde um minuto e tente novamente."), ct);
+            };
+        });
+    }
+
+    public static string[] GetAllowedOrigins(this IConfiguration configuration)
+        => configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? ["http://localhost:5173"];
+
     public static void AddCors(this WebApplicationBuilder builder)
     {
-        var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
-            ?? ["http://localhost:5173"];
+        var allowedOrigins = builder.Configuration.GetAllowedOrigins();
 
         builder.Services.AddCors(opts =>
         {

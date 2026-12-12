@@ -13,14 +13,14 @@ public class AssetMapping : IEntityTypeConfiguration<Asset>
 
         builder.Property(a => a.Ticker)
             .IsRequired()
-            .HasMaxLength(10);
+            .HasMaxLength(Core.Configuration.MaxTickerLength);
 
         builder.HasIndex(a => a.Ticker)
             .IsUnique();
 
         builder.Property(a => a.Name)
             .IsRequired()
-            .HasMaxLength(200);
+            .HasMaxLength(Core.Configuration.MaxNameLength);
 
         builder.Property(a => a.Type)
             .HasConversion<string>()

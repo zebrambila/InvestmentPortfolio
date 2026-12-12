@@ -1,3 +1,4 @@
+using InvestmentPortfolio.Api.Extensions;
 using InvestmentPortfolio.Core.Handlers;
 using InvestmentPortfolio.Core.Requests.Assets;
 using InvestmentPortfolio.Core.Responses;
@@ -17,6 +18,9 @@ public static class BulkCreateAssetsEndpoint
                 ? Results.Ok(result)
                 : Results.BadRequest(result);
         })
+        // A validação é feita linha a linha no handler, para uma linha inválida não rejeitar o lote inteiro.
+        .DisableValidation()
+        .RequireRateLimiting(BuilderExtension.ExternalApiRateLimit)
         .WithName("BulkCreateAssets")
         .WithTags("Assets")
         .WithSummary("Cadastrar ativos em lote")

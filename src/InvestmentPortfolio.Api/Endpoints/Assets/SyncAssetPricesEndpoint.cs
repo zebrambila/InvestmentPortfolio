@@ -1,3 +1,4 @@
+using InvestmentPortfolio.Api.Extensions;
 using InvestmentPortfolio.Core.Handlers;
 using InvestmentPortfolio.Core.Responses;
 using InvestmentPortfolio.Core.Responses.Commom;
@@ -13,6 +14,7 @@ public static class SyncAssetPricesEndpoint
             var result = await handler.SyncPricesAsync(ct);
             return result.IsSuccess ? Results.Ok(result) : Results.StatusCode(result.Code);
         })
+        .RequireRateLimiting(BuilderExtension.ExternalApiRateLimit)
         .WithName("SyncAssetPrices")
         .WithTags("Assets")
         .WithSummary("Sincronizar preços via API externa")
